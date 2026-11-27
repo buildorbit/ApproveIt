@@ -156,6 +156,11 @@ class Broker:
             self.db.commit()
             return status
 
+    def request(self, rid):
+        with self.lock:
+            row = self.db.execute('SELECT * FROM requests WHERE id=?', (rid,)).fetchone()
+            return dict(row) if row else None
+
     def requests(self):
         with self.lock:
             return [dict(r) for r in self.db.execute('SELECT * FROM requests ORDER BY created DESC LIMIT 200')]
@@ -215,6 +220,9 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == '/api/sessions':
             return self.respond(200, {'sessions': self.broker.list_sessions()})
         parts = parsed.path.strip('/').split('/')
+        if len(parts) == 3 and parts[:2] == ['api', 'requests']:
+            result = self.broker.request(parts[2])
+            return self.respond(200, result) if result else self.respond(404, {'error': 'request not found'})
         if len(parts) == 4 and parts[:2] == ['api', 'sessions'] and parts[3] == 'output':
             from urllib.parse import parse_qs
             try:
