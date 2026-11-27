@@ -1,0 +1,40 @@
+services:
+  approveit:
+    build: .
+    command: ["python", "-m", "approveit.server", "--host", "0.0.0.0", "--public-port", "${APPROVEIT_PORT:-8765}", "--data", "/data/history.sqlite3"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: approveit_demo
+      PGUSER: approveit_readonly
+      PGPASSWORD: approveit_readonly_test
+    ports:
+      - "127.0.0.1:${APPROVEIT_PORT:-8765}:8765"
+    volumes:
+      - approveit_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: approveit_admin
+      POSTGRES_PASSWORD: approveit_admin_test
+      POSTGRES_DB: approveit_demo
+      # Used by psql inside this disposable test container.
+      PGPASSWORD: approveit_readonly_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U approveit_admin -d approveit_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  approveit_data:
+  postgres_data:
